@@ -18,8 +18,17 @@ Four hours of recording is enough for a game: about 120 GB at 720p60.
 **Out of scope:** surround sound, 1080p60, and recording HDCP-protected video. 1080p30 is
 a stretch goal.
 
-**Must confirm first:** the TV source sends a picture without HDCP copy protection.
-Many cable, satellite and streaming boxes do not. See Phase 1.
+**Source:** broadcast TV from an antenna, through a tuner box with HDMI output:
+
+```
+antenna -> tuner box -> HDMI -> PYNQ-Z1 -> HDMI -> TV
+```
+
+A TV's own tuner cannot be used, because a TV's HDMI ports are inputs.
+
+**Must confirm first:** the tuner box sends a picture without HDCP copy protection.
+Antenna broadcasts in the older ATSC 1.0 format are unencrypted, but a box can still
+turn HDCP on. Some ATSC 3.0 (NextGen TV) channels are encrypted. See Phase 1.
 
 ## 2. Can the board keep up with the drive?
 
@@ -148,7 +157,7 @@ Finish each phase's check before starting the next.
 No custom FPGA work. Use your actual drive, enclosure and HDMI source. **Test the
 source first:** if it is copy protected, nothing else here will help.
 
-- [ ] Set the TV box to 720p output and run the base overlay's HDMI passthrough.
+- [ ] Set the tuner box to 720p output and run the base overlay's HDMI passthrough.
       Try live sports on every channel you care about, since protection can vary.
 
 - [ ] Boot the PYNQ image and record its version. Use the Vivado and Vitis version
@@ -237,8 +246,8 @@ sound still matches the picture after a 30-minute pause.
 
 ## 6. Open questions
 
-1. How does the TV signal arrive: antenna, cable or satellite box, or streaming
-   device? This decides how likely HDCP is.
+1. Which tuner box will be used? It needs HDMI output at 720p60 and, ideally, analog
+   audio output as the sound fallback.
 2. Which drive and enclosure will be used?
 
 [usb]: https://community.element14.com/products/devtools/avnetboardscommunity/avnetboard-forums/f/zuboard/56194/zuboard-memory-speeds---results
