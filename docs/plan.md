@@ -8,14 +8,18 @@ measured on a board.
 Record HDMI video continuously to an external drive and, at the same time, play
 back any earlier point. Controls: pause, play, rewind, fast-forward, jump to live.
 
-**In scope:** 720p60 (720p30 first), SSD or HDD over USB, oldest video
-overwritten when the recording is full.
+**Main use:** watching broadcast TV, mostly sports. Pause when stepping out for a
+little while, then resume from the same point and catch up with fast-forward.
 
-**Out of scope:** audio, 1080p60, and recording HDCP-protected video. 1080p30 is
+**In scope:** 720p60 (720p30 first), SSD or HDD over USB, oldest video
+overwritten when the recording is full. Stereo sound, kept in step with the picture.
+Four hours of recording is enough for a game: about 120 GB at 720p60.
+
+**Out of scope:** surround sound, 1080p60, and recording HDCP-protected video. 1080p30 is
 a stretch goal.
 
-**Assumption to confirm:** the HDMI source is unprotected, such as a PC or a
-camera with clean HDMI output.
+**Must confirm first:** the TV source sends a picture without HDCP copy protection.
+Many cable, satellite and streaming boxes do not. See Phase 1.
 
 ## 2. Can the board keep up with the drive?
 
@@ -87,6 +91,19 @@ HDMI out <- display <- frame buffers <- JPEG decoder <- play buffer   <- reader 
   on alternate frames, for 60 fps. Two copies use about 22% of the 53,200 LUTs.
 - **Live view:** comes straight from the frame buffers, without the codec.
 
+### Sound
+
+The standard HDMI blocks carry video only, so sound needs its own path. It adds
+only about 0.2 MB/s (48 kHz, 16-bit stereo).
+
+- **Input, preferred:** extract stereo PCM from the HDMI signal with a new receiver
+  block. Set the TV box to PCM stereo output.
+- **Input, fallback:** an external audio converter on a Pmod connector, fed by the
+  box's analog output if it has one.
+- **Output:** add sound to the HDMI output with a new transmitter block.
+- Store sound with each video frame, using the same timestamps. Mute it during
+  pause, fast-forward and rewind.
+
 ### Linux software
 
 A C++ service owns the drive, buffers and timing. Python loads the overlay and
@@ -128,7 +145,11 @@ Finish each phase's check before starting the next.
 
 ### Phase 1: test the risks
 
-No custom FPGA work. Use your actual drive, enclosure and HDMI source.
+No custom FPGA work. Use your actual drive, enclosure and HDMI source. **Test the
+source first:** if it is copy protected, nothing else here will help.
+
+- [ ] Set the TV box to 720p output and run the base overlay's HDMI passthrough.
+      Try live sports on every channel you care about, since protection can vary.
 
 - [ ] Boot the PYNQ image and record its version. Use the Vivado and Vitis version
       that matches it.
@@ -145,20 +166,20 @@ No custom FPGA work. Use your actual drive, enclosure and HDMI source.
   sudo fio --directory=/mnt/video --direct=1 --bs=4M --ioengine=libaio --iodepth=2 --size=8G --rate=9M --time_based --runtime=3600 --name=rec --rw=write --name=play --rw=read
   ```
 
-- [ ] Run the base overlay's HDMI passthrough with your source at 720p60.
 - [ ] Check whether direct I/O works on buffers shared with the FPGA. If not, add a
       copy through ordinary memory and measure its CPU cost.
 
 **Check:** at least 20 MB/s combined, both jobs hold 9 MB/s for an hour, no delay
-longer than 4 seconds, and a stable picture. If the speed falls short, lower the
+longer than 4 seconds, and a stable picture on all the channels you need. If the speed falls short, lower the
 bit rate or stay at 720p30. If the source shows no picture, resolve that first.
 
 ### Phase 2: live video
 
 - [ ] Build a trimmed overlay: HDMI in, frame buffers, HDMI out.
 - [ ] Add frame numbers, timestamps and dropped-frame counters.
+- [ ] Add sound input and output, and pass live sound through.
 
-**Check:** 720p60 for one hour with no dropped frames, and timing met in Vivado.
+**Check:** 720p60 with sound for one hour, no dropped frames, and timing met in Vivado.
 
 ### Phase 3: encoder
 
@@ -189,11 +210,12 @@ restart loses no more than the last few seconds.
 
 ### Phase 6: playback
 
-- [ ] Add delayed 1x play and pause while recording.
+- [ ] Add delayed 1x play and pause while recording, with sound in step.
 - [ ] Add fast-forward, rewind, reverse play and jump to live.
 - [ ] Add controls: board buttons first, then a web page.
 
-**Check:** every mode change works while recording, and no recorded frame is lost.
+**Check:** every mode change works while recording, no recorded frame is lost, and
+sound still matches the picture after a 30-minute pause.
 
 ### Phase 7: full test
 
@@ -207,6 +229,7 @@ restart loses no more than the last few seconds.
 | Risk | Found in | Response |
 |---|---|---|
 | Source uses HDCP copy protection | Phase 1 | Use an unprotected source. This project will not bypass HDCP. |
+| Extracting sound from HDMI proves too hard | Phase 2 | Use the analog audio fallback |
 | USB drive too slow or stalls | Phase 1 | Lower bit rate, 720p30, or another enclosure |
 | Encoder too slow or too large | Phase 3 | 720p30, or remove unused base overlay logic |
 | Quality poor at 1.2 bits per pixel | Phase 3 | Raise the bit rate at 720p30, where there is room |
@@ -214,10 +237,9 @@ restart loses no more than the last few seconds.
 
 ## 6. Open questions
 
-1. What is the HDMI source? This decides whether HDCP is a problem.
-2. Is audio needed later? The standard HDMI blocks carry video only, so it would
-   need new capture and output logic.
-3. Which drive and enclosure will be used, and how many hours should it keep?
+1. How does the TV signal arrive: antenna, cable or satellite box, or streaming
+   device? This decides how likely HDCP is.
+2. Which drive and enclosure will be used?
 
 [usb]: https://community.element14.com/products/devtools/avnetboardscommunity/avnetboard-forums/f/zuboard/56194/zuboard-memory-speeds---results
 [overlay]: https://pynq.readthedocs.io/en/v3.1/pynq_overlays/pynqz1.html
